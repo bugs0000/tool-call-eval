@@ -31,6 +31,12 @@ class CaseFileError(ValueError):
 
 @dataclass(frozen=True)
 class Case:
+    """One validated test case.
+
+    ``tags`` keeps first-seen order with duplicates removed; ``line`` is the
+    1-based line number in the case file.
+    """
+
     id: str
     tool: str
     arguments: dict[str, Any]
@@ -68,6 +74,13 @@ def _parse_line(text: str, *, source: str, line: int) -> Case:
     if not isinstance(obj, dict):
         raise CaseFileError(f"expected a JSON object, got {type(obj).__name__}",
                             source=source, line=line)
+    try:
+        # An escaped lone surrogate ("\ud800") parses, but cannot be encoded as
+        # UTF-8 later (guard stdin, reports), so reject it here with a line number.
+        json.dumps(obj, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError:
+        raise CaseFileError("string contains an unpaired UTF-16 surrogate escape",
+                            source=source, line=line) from None
 
     missing = [f for f in REQUIRED_FIELDS if f not in obj]
     if missing:
