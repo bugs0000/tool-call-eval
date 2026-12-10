@@ -134,6 +134,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     report = evaluate(cases, guard, jobs=args.jobs)
     sys.stdout.write(report.to_json() + "\n" if args.format == "json" else report.to_text())
+    sys.stdout.flush()  # keep the report ahead of any threshold message on a shared terminal
 
     if args.junit is not None:
         try:
