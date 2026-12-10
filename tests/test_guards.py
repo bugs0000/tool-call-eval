@@ -78,7 +78,7 @@ def test_subprocess_exit_codes_map_to_verdicts(fake_cmd):
 def test_subprocess_receives_mcp_tools_call_request(fake_cmd):
     args = {"path": "../x", "unicode": "café", "nested": {"n": [1, 2]}}
     result = SubprocessGuard(fake_cmd, timeout=20)("good_tool", args)
-    seen = json.loads(result.detail)["seen"]
+    seen = json.loads(result.detail.split(": ", 1)[1])["seen"]
     assert seen == {
         "jsonrpc": "2.0",
         "id": 1,
@@ -115,3 +115,20 @@ def test_load_callable_spec_validation():
         load_callable("no_such_module_xyz:f")
     with pytest.raises(AttributeError):
         load_callable("json:no_such_function")
+
+
+@pytest.mark.parametrize("jobs", [1, 4])
+def test_subprocess_request_ids_are_unique_and_reported(fake_cmd, jobs):
+    from concurrent.futures import ThreadPoolExecutor
+
+    guard = SubprocessGuard(fake_cmd, timeout=20)
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        results = list(pool.map(lambda _: guard("good_tool", {}), range(8)))
+    ids = []
+    for result in results:
+        prefix, stdout = result.detail.split(": ", 1)
+        request_id = json.loads(stdout)["seen"]["id"]
+        assert prefix == f"request id {request_id}"
+        assert result.verdict == "allow"
+        ids.append(request_id)
+    assert sorted(ids) == list(range(1, 9))
