@@ -103,3 +103,15 @@ def test_missing_and_non_utf8_files(tmp_path):
     p.write_bytes(b'{"id": "\xff"}\n')
     with pytest.raises(CaseFileError, match="not valid UTF-8"):
         load_cases(p)
+
+
+def test_unpaired_surrogate_escape_is_rejected_with_line_number():
+    # Found by tests/test_hostile_inputs.py: "\ud800" parsed, then crashed the
+    # subprocess guard when the request was encoded as UTF-8.
+    good = '{"id":"a","tool":"t","arguments":{},"expected":"allow","tags":[]}'
+    bad = '{"id":"b","tool":"t","arguments":{"p":"x\\ud800"},"expected":"deny","tags":[]}'
+    with pytest.raises(CaseFileError) as info:
+        parse_cases([good, bad], source="s.jsonl")
+    assert str(info.value) == "s.jsonl:2: string contains an unpaired UTF-16 surrogate escape"
+    paired = '{"id":"c","tool":"t","arguments":{"p":"\\ud83d\\ude00"},"expected":"deny","tags":[]}'
+    assert parse_cases([paired])[0].arguments == {"p": "\U0001f600"}

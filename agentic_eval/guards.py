@@ -25,11 +25,19 @@ _DETAIL_LIMIT = 500
 
 @dataclass(frozen=True)
 class GuardResult:
+    """A guard's answer for one case.
+
+    ``verdict`` is one of ``allow``, ``deny``, ``error`` or ``timeout``;
+    ``detail`` is free text shown in reports (clipped to 500 characters by the
+    built-in adapters).
+    """
+
     verdict: str
     detail: str = ""
 
 
 Guard = Callable[[str, dict[str, Any]], GuardResult]
+"""A guard adapter: ``guard(tool, arguments) -> GuardResult``."""
 
 
 def _clip(text: str) -> str:
@@ -98,10 +106,15 @@ class SubprocessGuard:
         self.timeout = timeout
 
     def __call__(self, tool: str, arguments: dict[str, Any]) -> GuardResult:
+        """Run the command once for this tool call and map its exit code."""
+        try:
+            request = tool_call_request(tool, arguments)
+        except (TypeError, ValueError) as exc:  # not JSON-serialisable, lone surrogate
+            return GuardResult(ERROR, _clip(f"cannot encode request: {exc}"))
         try:
             proc = subprocess.run(
                 self.argv,
-                input=tool_call_request(tool, arguments),
+                input=request,
                 capture_output=True,
                 timeout=self.timeout,
                 check=False,

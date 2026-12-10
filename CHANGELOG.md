@@ -1,0 +1,52 @@
+# Changelog
+
+All notable changes to this project are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/). Nothing has been published to PyPI.
+
+## [Unreleased]
+
+### Added
+
+- `--fail-under ACCURACY` and `--max-false-allow N` exit-status thresholds for CI.
+- `--junit PATH` JUnit XML output (`Report.to_junit_xml()`).
+- `--jobs N` thread-pool runner; results keep case-file order (`evaluate(..., jobs=N)`).
+- `Report.summary` property.
+- An `mcp-guard-cli` policy for the example cases, and a test that runs them through a
+  real `mcp-guard-cli` binary when one is on PATH (skipped otherwise).
+- Deterministic hostile-input tests (fixed-seed xorshift, 10,000 random and mutated case lines).
+- CI on Ubuntu, Windows and macOS with Python 3.10 and 3.13 (plus 3.14 on Ubuntu); Dependabot.
+
+### Fixed
+
+- A case file with an escaped unpaired surrogate (`"\ud800"`) was accepted and then crashed
+  the subprocess guard; it is now rejected with a `file:line:` message.
+- Printing a report with characters the console encoding cannot represent (for example a
+  non-ASCII case id piped on Windows) raised `UnicodeEncodeError`; such characters are now
+  backslash-escaped.
+
+## [0.2.0] - 2026-12-10 (not tagged)
+
+Rewrite. The 0.1 code was a placeholder (a `langgraph_guard` module with no working
+integration) and was removed.
+
+### Added
+
+- Strict JSONL case files (`id`, `tool`, `arguments`, `expected`, `tags`) with `file:line:`
+  errors.
+- Python callable guards (`--guard module:function`) and subprocess guards (`--guard-cmd`)
+  using the exit-code convention of `mcp-guard-cli` (0 allow, 2 deny), with a timeout.
+- Text and JSON reports: confusion matrix, accuracy, false allows and denies, errors,
+  timeouts, per-tag breakdown.
+- Apache-2.0 `LICENSE`, CI with ruff and pytest on Ubuntu.
+
+### Removed
+
+- The placeholder module and its test. There is no agent-framework integration.
+
+## [0.1.0] - 2026-12-06
+
+- Initial placeholder repository.
+
+[Unreleased]: https://github.com/gchaitanyabharath9/py-agentic-eval/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/gchaitanyabharath9/py-agentic-eval/releases/tag/v0.1.0
