@@ -1,0 +1,9 @@
+# A policy for mcp-guard-cli (https://github.com/gchaitanyabharath9/mcp-guard-cli),
+# used only by the "real binary" example in the README. Not a recommended policy.
+default_action: deny
+allowed_tools: [get_weather, query_db, read_file, search]
+blocked_tools: [exec_shell, drop_table]
+sql:
+  query_db:
+    argument: query
+    allowed_relations: [users]
