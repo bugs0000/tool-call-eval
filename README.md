@@ -150,7 +150,7 @@ Path("report.xml").write_text(report.to_junit_xml(), encoding="utf-8")
 ## Limitations
 
 - The harness measures a guard against the cases you write; the results say nothing about cases you did not write. The example cases and toy guard are illustrations only.
-- `--guard-cmd` starts one process per case; there is no retry or caching. The request on stdin always uses JSON-RPC id `1`, and the guard's stdout is shown as detail, never parsed.
+- `--guard-cmd` starts one process per case; there is no caching. `--retries N` permits up to N extra attempts after start failures or error exits; allow, deny and timeout are never retried. When enabled, report detail includes the retry count. The request on stdin always uses JSON-RPC id `1`, and the guard's stdout is shown as detail, never parsed.
 - `--guard-cmd` is split with POSIX `shlex` rules, so on Windows write paths with forward slashes or quote them.
 - One verdict per case (`allow`/`deny`); no "allow with modified arguments", rate limits or multi-step conversations.
 - There is no agent-framework integration.

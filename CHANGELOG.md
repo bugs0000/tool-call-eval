@@ -8,6 +8,9 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- `--retries N` for subprocess start failures and error exits, with retry counts
+  in report detail; allow, deny and timeout are never retried.
+
 - `--fail-under ACCURACY` and `--max-false-allow N` exit-status thresholds for CI.
 - `--junit PATH` JUnit XML output (`Report.to_junit_xml()`).
 - `--jobs N` thread-pool runner; results keep case-file order (`evaluate(..., jobs=N)`).
