@@ -10,9 +10,9 @@ import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from agentic_eval.cases import EXPECTED_VALUES, Case, CaseFileError, load_cases, parse_cases
-from agentic_eval.guards import VERDICTS, GuardResult, callable_guard, tool_call_request
-from agentic_eval.report import evaluate
+from tool_call_eval.cases import EXPECTED_VALUES, Case, CaseFileError, load_cases, parse_cases
+from tool_call_eval.guards import VERDICTS, GuardResult, callable_guard, tool_call_request
+from tool_call_eval.report import evaluate
 
 ITERATIONS = 10_000
 EXAMPLE_LINES = (

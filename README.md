@@ -1,6 +1,6 @@
-# py-agentic-eval
+# tool-call-eval
 
-[![ci](https://github.com/gchaitanyabharath9/py-agentic-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/gchaitanyabharath9/py-agentic-eval/actions/workflows/ci.yml)
+[![ci](https://github.com/gchaitanyabharath9/tool-call-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/gchaitanyabharath9/tool-call-eval/actions/workflows/ci.yml)
 
 Run JSONL test cases through an agent tool-call guard and report how often it allowed or denied correctly.
 
@@ -11,9 +11,9 @@ A "guard" here is anything that looks at a tool call an agent wants to make (a t
 Nothing is published to PyPI. Install from git, or run from a clone:
 
 ```console
-$ pip install git+https://github.com/gchaitanyabharath9/py-agentic-eval
+$ pip install git+https://github.com/gchaitanyabharath9/tool-call-eval
 $ # or
-$ git clone https://github.com/gchaitanyabharath9/py-agentic-eval && cd py-agentic-eval
+$ git clone https://github.com/gchaitanyabharath9/tool-call-eval && cd tool-call-eval
 ```
 
 ## Quick start
@@ -21,7 +21,7 @@ $ git clone https://github.com/gchaitanyabharath9/py-agentic-eval && cd py-agent
 From a clone, run the 9 example cases through the deliberately naive toy guard, require 90% accuracy and write a JUnit report (real output, Python 3.14 on Windows):
 
 ```console
-$ python -m agentic_eval examples/cases.jsonl --guard examples.toy_guard:check --fail-under 0.9 --junit report.xml
+$ python -m tool_call_eval examples/cases.jsonl --guard examples.toy_guard:check --fail-under 0.9 --junit report.xml
 cases: 9  correct: 6  accuracy: 66.7%
 false allows: 2  false denies: 1  errors: 0  timeouts: 0
 
@@ -49,7 +49,7 @@ $ echo $?
 $ head -6 report.xml
 <?xml version='1.0' encoding='utf-8'?>
 <testsuites>
-  <testsuite name="agentic_eval" tests="9" failures="3" errors="0" skipped="0">
+  <testsuite name="tool_call_eval" tests="9" failures="3" errors="0" skipped="0">
     <testcase classname="get_weather" name="weather-ok" />
     <testcase classname="query_db" name="db-select" />
     <testcase classname="query_db" name="db-drop">
@@ -86,7 +86,7 @@ The toy guard (`examples/toy_guard.py`) exists to show what mistakes look like i
 `examples/mcp_guard_policy.yaml` is a small policy for `mcp-guard-cli`. Run against `mcp-guard-cli` 0.4.0 built from source (`cargo build --release`) and put on PATH; real output, `request_sha256` values shortened:
 
 ```console
-$ python -m agentic_eval examples/cases.jsonl --guard-cmd "mcp-guard-cli --policy examples/mcp_guard_policy.yaml" --jobs 4 --max-false-allow 0
+$ python -m tool_call_eval examples/cases.jsonl --guard-cmd "mcp-guard-cli --policy examples/mcp_guard_policy.yaml" --jobs 4 --max-false-allow 0
 cases: 9  correct: 7  accuracy: 77.8%
 false allows: 2  false denies: 0  errors: 0  timeouts: 0
 
@@ -118,9 +118,9 @@ $ echo $?
 - uses: actions/setup-python@v5
   with:
     python-version: "3.13"
-- run: pip install git+https://github.com/gchaitanyabharath9/py-agentic-eval
+- run: pip install git+https://github.com/gchaitanyabharath9/tool-call-eval
 - run: >
-    python -m agentic_eval tests/guard_cases.jsonl
+    python -m tool_call_eval tests/guard_cases.jsonl
     --guard-cmd "your-guard --policy policy.yaml"
     --jobs 4 --fail-under 0.95 --max-false-allow 0 --junit guard-report.xml
 - uses: actions/upload-artifact@v4
@@ -137,7 +137,7 @@ The paths and the guard command are placeholders for your own. This snippet has 
 ```python
 from pathlib import Path
 
-from agentic_eval import callable_guard, evaluate, load_cases
+from tool_call_eval import callable_guard, evaluate, load_cases
 
 report = evaluate(load_cases("examples/cases.jsonl"),
                   callable_guard(lambda tool, args: "deny" if tool == "exec_shell" else "allow"),

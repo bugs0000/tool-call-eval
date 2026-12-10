@@ -10,12 +10,12 @@ labels: bug
 
 **How to reproduce**
 
-- Command line (`python -m agentic_eval ...`):
+- Command line (`python -m tool_call_eval ...`):
 - A minimal case file (JSONL), with any private data removed:
 - Guard used (`--guard` callable or `--guard-cmd` command):
 
 **Environment**
 
-- py-agentic-eval version (`python -m agentic_eval --version`):
+- tool-call-eval version (`python -m tool_call_eval --version`):
 - Python version:
 - OS:

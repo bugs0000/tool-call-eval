@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from agentic_eval.cli import main
+from tool_call_eval.cli import main
 
 ROOT = Path(__file__).resolve().parent.parent
 BINARY = shutil.which("mcp-guard-cli")
