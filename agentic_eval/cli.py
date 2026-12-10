@@ -89,6 +89,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--timeout", type=float, default=10.0,
                    help="seconds per case for --guard-cmd (default: 10)")
+    p.add_argument("--retries", type=_non_negative_int, default=0, metavar="N",
+                   help="retry --guard-cmd start failures and error exits up to N times; "
+                   "never retry allow, deny or timeout (default: 0)")
     p.add_argument("--format", choices=("text", "json"), default="text",
                    help="output format (default: text)")
     p.add_argument("--junit", metavar="PATH",
@@ -116,6 +119,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             reconfigure(errors="backslashreplace")
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.retries and args.guard_cmd is None:
+        parser.error("--retries requires --guard-cmd")
 
     try:
         cases = load_cases(args.cases)
@@ -125,7 +130,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         if args.guard_cmd is not None:
-            guard = SubprocessGuard(shlex.split(args.guard_cmd), timeout=args.timeout)
+            guard = SubprocessGuard(shlex.split(args.guard_cmd), timeout=args.timeout,
+                                    retries=args.retries)
         else:
             guard = callable_guard(load_callable(args.guard))
     except (ValueError, ImportError, AttributeError) as exc:
