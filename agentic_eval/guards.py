@@ -98,18 +98,39 @@ class SubprocessGuard:
     command is executed directly (no shell).
     """
 
-    def __init__(self, argv: Sequence[str], *, timeout: float = 10.0):
+    def __init__(self, argv: Sequence[str], *, timeout: float = 10.0, retries: int = 0):
         if not argv:
             raise ValueError("guard command is empty")
         if timeout <= 0:
             raise ValueError("timeout must be positive")
+        if not isinstance(retries, int) or isinstance(retries, bool) or retries < 0:
+            raise ValueError("retries must be a non-negative integer")
+        self.retries = retries
         self.argv = list(argv)
         self.timeout = timeout
         self._request_id = 0
         self._request_id_lock = threading.Lock()
 
     def __call__(self, tool: str, arguments: dict[str, Any]) -> GuardResult:
-        """Run the command once for this tool call and map its exit code."""
+        """Run the command, retrying start failures and error exits up to ``retries`` times.
+
+        Each attempt is a new JSON-RPC request with its own id. Allow, deny and
+        timeout are final.
+        """
+        try:
+            tool_call_request(tool, arguments)
+        except (TypeError, ValueError) as exc:  # not JSON-serialisable, lone surrogate
+            return GuardResult(ERROR, _clip(f"cannot encode request: {exc}"))
+        for attempt in range(self.retries + 1):
+            result = self._run_once(tool, arguments)
+            if result.verdict != ERROR or attempt == self.retries:
+                if self.retries:
+                    return GuardResult(result.verdict, _clip(f"retries {attempt}: {result.detail}"))
+                return result
+        raise AssertionError("unreachable")
+
+    def _run_once(self, tool: str, arguments: dict[str, Any]) -> GuardResult:
+        """Run one subprocess attempt and map its exit code."""
         with self._request_id_lock:
             self._request_id += 1
             request_id = self._request_id

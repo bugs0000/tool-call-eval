@@ -117,6 +117,58 @@ def test_load_callable_spec_validation():
         load_callable("json:no_such_function")
 
 
+@pytest.mark.parametrize("verdict", ["allow", "deny", "timeout"])
+def test_subprocess_retries_never_repeat_real_verdicts_or_timeouts(monkeypatch, verdict):
+    calls = []
+    guard = SubprocessGuard(["unused"], retries=3)
+
+    def run(tool, arguments):
+        calls.append(tool)
+        return GuardResult(verdict, "finished")
+
+    monkeypatch.setattr(guard, "_run_once", run)
+    result = guard("t", {})
+    assert calls == ["t"]
+    assert result == GuardResult(verdict, "retries 0: finished")
+
+
+def test_subprocess_retries_flaky_process_and_reports_count(tmp_path):
+    marker = tmp_path / "attempts.txt"
+    script = tmp_path / "flaky.py"
+    script.write_text(
+        "import pathlib, sys\n"
+        f"p = pathlib.Path({str(marker)!r})\n"
+        "n = int(p.read_text()) if p.exists() else 0\n"
+        "p.write_text(str(n + 1))\n"
+        "sys.exit(1 if n == 0 else 0)\n", encoding="utf-8")
+    result = SubprocessGuard([sys.executable, "-I", str(script)], retries=2)("t", {})
+    assert result.verdict == "allow"
+    assert result.detail.startswith("retries 1:")
+    assert marker.read_text() == "2"
+
+
+def test_subprocess_retry_budget_exhausted_on_start_failure(tmp_path, monkeypatch):
+    import subprocess
+
+    calls = []
+
+    def fail(*args, **kwargs):
+        calls.append(1)
+        raise FileNotFoundError("missing guard")
+
+    monkeypatch.setattr(subprocess, "run", fail)
+    result = SubprocessGuard(["missing"], retries=2)("t", {})
+    assert len(calls) == 3
+    assert result.verdict == "error"
+    assert result.detail.startswith("retries 2: request id 3: could not start guard")
+
+
+@pytest.mark.parametrize("bad", [-1, 0.5, True])
+def test_subprocess_guard_rejects_invalid_retries(bad):
+    with pytest.raises(ValueError, match="retries"):
+        SubprocessGuard(["unused"], retries=bad)
+
+
 @pytest.mark.parametrize("jobs", [1, 4])
 def test_subprocess_request_ids_are_unique_and_reported(fake_cmd, jobs):
     from concurrent.futures import ThreadPoolExecutor

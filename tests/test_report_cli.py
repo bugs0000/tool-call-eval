@@ -138,3 +138,18 @@ def test_guard_that_crashes_on_every_case_never_counts_as_allow():
     assert d["summary"]["errors"] == len(CASES)
     assert d["summary"]["false_allow"] == 0 and d["summary"]["correct"] == 0
     assert not report.all_correct
+
+
+def test_cli_retries_option_and_validation(tmp_path, capsys):
+    cases = tmp_path / "cases.jsonl"
+    cases.write_text(case("a", "deny") + "\n", encoding="utf-8")
+    cmd = f'"{Path(sys.executable).as_posix()}" -c "import sys; sys.exit(1)"'
+    assert main([str(cases), "--guard-cmd", cmd, "--retries", "2",
+                 "--format", "json"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["errors"][0]["detail"].startswith("retries 2: request id 3: exit code 1")
+    for options in [["--guard-cmd", cmd, "--retries", "-1"],
+                    ["--guard", "json:dumps", "--retries", "1"]]:
+        with pytest.raises(SystemExit) as exc:
+            main([str(cases), *options])
+        assert exc.value.code == 2
