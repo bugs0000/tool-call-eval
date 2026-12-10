@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from agentic_eval.cases import parse_cases
-from agentic_eval.cli import main
-from agentic_eval.guards import GuardResult, callable_guard
-from agentic_eval.report import evaluate
+from tool_call_eval.cases import parse_cases
+from tool_call_eval.cli import main
+from tool_call_eval.guards import GuardResult, callable_guard
+from tool_call_eval.report import evaluate
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 

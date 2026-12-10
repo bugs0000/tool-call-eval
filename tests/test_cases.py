@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from agentic_eval.cases import CaseFileError, load_cases, parse_cases
+from tool_call_eval.cases import CaseFileError, load_cases, parse_cases
 
 
 def line(**overrides):

@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from agentic_eval.cases import parse_cases
-from agentic_eval.cli import main, threshold_failures
-from agentic_eval.guards import GuardResult, SubprocessGuard, callable_guard
-from agentic_eval.report import evaluate
+from tool_call_eval.cases import parse_cases
+from tool_call_eval.cli import main, threshold_failures
+from tool_call_eval.guards import GuardResult, SubprocessGuard, callable_guard
+from tool_call_eval.report import evaluate
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 TOY = "examples.toy_guard:check"  # 9 cases, accuracy 6/9, 2 false allows, 1 false deny
@@ -212,7 +212,7 @@ def test_cli_output_survives_a_console_that_cannot_encode_case_ids(tmp_path):
     env = {**os.environ, "PYTHONIOENCODING": "ascii",
            "PYTHONPATH": str(EXAMPLES.parent)}
     proc = subprocess.run(
-        [sys.executable, "-m", "agentic_eval", str(cases), "--guard", TOY],
+        [sys.executable, "-m", "tool_call_eval", str(cases), "--guard", TOY],
         capture_output=True, env=env, cwd=EXAMPLES.parent, timeout=60, check=False,
     )
     assert proc.returncode == 1, proc.stderr

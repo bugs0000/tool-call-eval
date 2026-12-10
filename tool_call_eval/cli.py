@@ -1,4 +1,4 @@
-"""Command-line entry point: ``python -m agentic_eval cases.jsonl --guard ...``.
+"""Command-line entry point: ``python -m tool_call_eval cases.jsonl --guard ...``.
 
 Exit status: 0 pass, 1 fail (a mismatch, or a missed threshold when
 ``--fail-under`` / ``--max-false-allow`` is given), 2 usage or setup error.
@@ -71,7 +71,7 @@ def threshold_failures(report: Report, fail_under: float | None,
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="python -m agentic_eval",
+        prog="python -m tool_call_eval",
         description="Run a JSONL case file through a tool-call guard and report the results.",
     )
     p.add_argument("cases", help="path to a JSONL case file")

@@ -3,15 +3,15 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "py-agentic-eval"
+name = "tool-call-eval"
 version = "0.3.0"
-description = "A small evaluation harness that runs JSONL test cases through an agent tool-call guard and reports how often it allowed or denied correctly."
+description = "Evaluate agent tool-call guards: run JSONL test cases through an allow/deny guard and report accuracy, false allows and JUnit XML."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Chaitanya Bharath Gopu" }]
 dependencies = []
-keywords = ["mcp", "agents", "evaluation", "tool-calls", "testing"]
+keywords = ["mcp", "agents", "evaluation", "tool-calling", "guardrails"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
@@ -29,13 +29,13 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/gchaitanyabharath9/py-agentic-eval"
-Source = "https://github.com/gchaitanyabharath9/py-agentic-eval"
-Issues = "https://github.com/gchaitanyabharath9/py-agentic-eval/issues"
-Changelog = "https://github.com/gchaitanyabharath9/py-agentic-eval/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/gchaitanyabharath9/tool-call-eval"
+Source = "https://github.com/gchaitanyabharath9/tool-call-eval"
+Issues = "https://github.com/gchaitanyabharath9/tool-call-eval/issues"
+Changelog = "https://github.com/gchaitanyabharath9/tool-call-eval/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
-packages = ["agentic_eval"]
+packages = ["tool_call_eval"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

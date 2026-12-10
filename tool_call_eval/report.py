@@ -134,7 +134,7 @@ class Report:
         """The report as indented JSON."""
         return json.dumps(self.to_dict(), indent=2, ensure_ascii=False)
 
-    def to_junit_xml(self, suite_name: str = "agentic_eval") -> str:
+    def to_junit_xml(self, suite_name: str = "tool_call_eval") -> str:
         """The report as JUnit XML: one ``<testcase>`` per case, in case-file order.
 
         A wrong allow/deny verdict is a ``<failure>``; an ``error`` or ``timeout``
