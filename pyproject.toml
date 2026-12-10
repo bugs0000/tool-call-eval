@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "py-agentic-eval"
-version = "0.2.0"
+version = "0.3.0"
 description = "A small evaluation harness that runs JSONL test cases through an agent tool-call guard and reports how often it allowed or denied correctly."
 readme = "README.md"
 requires-python = ">=3.10"
