@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import re
+import xml.etree.ElementTree as ET
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
@@ -13,16 +16,29 @@ from .guards import ALLOW, DENY, ERROR, TIMEOUT, VERDICTS, Guard, GuardResult
 
 @dataclass(frozen=True)
 class CaseResult:
+    """One case together with the guard's result for it."""
+
     case: Case
     result: GuardResult
 
     @property
     def verdict(self) -> str:
+        """The guard's verdict: ``allow``, ``deny``, ``error`` or ``timeout``."""
         return self.result.verdict
 
     @property
     def correct(self) -> bool:
+        """True only when the verdict equals the case's expected value."""
         return self.result.verdict == self.case.expected
+
+
+# Characters XML 1.0 cannot carry at all (not even as character references).
+_XML_INVALID = re.compile("[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
+def _xml_text(text: str) -> str:
+    """Replace characters XML 1.0 forbids with a visible ``\\uXXXX`` escape."""
+    return _XML_INVALID.sub(lambda m: f"\\u{ord(m.group()):04x}", text)
 
 
 def _empty_matrix() -> dict[str, dict[str, int]]:
@@ -45,7 +61,15 @@ def _summary(results: list[CaseResult]) -> dict[str, Any]:
 
 @dataclass
 class Report:
+    """The results of one evaluation run, in case-file order."""
+
     results: list[CaseResult]
+
+    @property
+    def summary(self) -> dict[str, Any]:
+        """Totals: ``total``, ``correct``, ``accuracy`` (0..1, or None when empty),
+        ``false_allow``, ``false_deny``, ``errors`` and ``timeouts``."""
+        return _summary(self.results)
 
     @property
     def matrix(self) -> dict[str, dict[str, int]]:
@@ -64,10 +88,12 @@ class Report:
 
     @property
     def false_allows(self) -> list[dict[str, str]]:
+        """Cases expected ``deny`` that the guard allowed."""
         return self._ids(DENY, ALLOW)
 
     @property
     def false_denies(self) -> list[dict[str, str]]:
+        """Cases expected ``allow`` that the guard denied."""
         return self._ids(ALLOW, DENY)
 
     def _by_verdict(self, verdict: str) -> list[dict[str, str]]:
@@ -80,6 +106,7 @@ class Report:
 
     @property
     def per_tag(self) -> dict[str, dict[str, Any]]:
+        """A summary (same keys as :attr:`summary`) for each tag, sorted by tag."""
         groups: dict[str, list[CaseResult]] = {}
         for r in self.results:
             for tag in r.case.tags:
@@ -88,9 +115,11 @@ class Report:
 
     @property
     def all_correct(self) -> bool:
+        """True when every case matched (no mismatch, error or timeout)."""
         return all(r.correct for r in self.results)
 
     def to_dict(self) -> dict[str, Any]:
+        """The full report as plain data (the shape printed by ``--format json``)."""
         return {
             "summary": _summary(self.results),
             "confusion_matrix": self.matrix,
@@ -102,9 +131,51 @@ class Report:
         }
 
     def to_json(self) -> str:
+        """The report as indented JSON."""
         return json.dumps(self.to_dict(), indent=2, ensure_ascii=False)
 
+    def to_junit_xml(self, suite_name: str = "agentic_eval") -> str:
+        """The report as JUnit XML: one ``<testcase>`` per case, in case-file order.
+
+        A wrong allow/deny verdict is a ``<failure>``; an ``error`` or ``timeout``
+        verdict is an ``<error>``. ``classname`` is the tool name, ``name`` the case id.
+        Characters that XML 1.0 cannot represent (most control characters) are
+        written as a literal ``\\uXXXX`` escape.
+        """
+        s = self.summary
+        n_errors = s["errors"] + s["timeouts"]
+        suite = ET.Element("testsuite", {
+            "name": suite_name,
+            "tests": str(s["total"]),
+            "failures": str(s["total"] - s["correct"] - n_errors),
+            "errors": str(n_errors),
+            "skipped": "0",
+        })
+        for r in self.results:
+            tc = ET.SubElement(suite, "testcase", {"classname": _xml_text(r.case.tool),
+                                                   "name": _xml_text(r.case.id)})
+            if r.correct:
+                continue
+            if r.verdict in (ERROR, TIMEOUT):
+                el = ET.SubElement(tc, "error", {
+                    "type": r.verdict,
+                    "message": f"expected {r.case.expected}, guard returned {r.verdict}",
+                })
+            else:
+                kind = "false_allow" if r.verdict == ALLOW else "false_deny"
+                el = ET.SubElement(tc, "failure", {
+                    "type": kind,
+                    "message": f"expected {r.case.expected}, guard returned {r.verdict}",
+                })
+            if r.result.detail:
+                el.text = _xml_text(r.result.detail)
+        tree = ET.ElementTree(ET.Element("testsuites"))
+        tree.getroot().append(suite)
+        ET.indent(tree)
+        return ET.tostring(tree.getroot(), encoding="unicode", xml_declaration=True) + "\n"
+
     def to_text(self) -> str:
+        """The human-readable report printed by default."""
         d = self.to_dict()
         s = d["summary"]
         acc = "n/a" if s["accuracy"] is None else f"{s['accuracy'] * 100:.1f}%"
@@ -147,12 +218,26 @@ class Report:
         return "\n".join(lines) + "\n"
 
 
-def evaluate(cases: Iterable[Case], guard: Guard) -> Report:
-    """Run every case through ``guard`` (sequentially) and build a Report."""
-    results: list[CaseResult] = []
-    for case in cases:
-        res = guard(case.tool, case.arguments)
-        if not isinstance(res, GuardResult) or res.verdict not in VERDICTS:
-            res = GuardResult(ERROR, f"guard adapter returned invalid result {res!r}")
-        results.append(CaseResult(case, res))
-    return Report(results)
+def _run_one(guard: Guard, case: Case) -> CaseResult:
+    res = guard(case.tool, case.arguments)
+    if not isinstance(res, GuardResult) or res.verdict not in VERDICTS:
+        res = GuardResult(ERROR, f"guard adapter returned invalid result {res!r}")
+    return CaseResult(case, res)
+
+
+def evaluate(cases: Iterable[Case], guard: Guard, *, jobs: int = 1) -> Report:
+    """Run every case through ``guard`` and build a Report.
+
+    With ``jobs`` greater than 1 the cases run on that many threads. Results keep
+    case-file order either way, so the report is the same for any ``jobs`` value
+    as long as the guard's verdicts do not depend on timing or call order. The
+    guard must be safe to call from several threads at once; ``SubprocessGuard``
+    is, a Python callable may not be.
+    """
+    if not isinstance(jobs, int) or isinstance(jobs, bool) or jobs < 1:
+        raise ValueError(f"jobs must be a positive integer, got {jobs!r}")
+    case_list = list(cases)
+    if jobs == 1 or len(case_list) <= 1:
+        return Report([_run_one(guard, c) for c in case_list])
+    with ThreadPoolExecutor(max_workers=min(jobs, len(case_list))) as pool:
+        return Report(list(pool.map(lambda c: _run_one(guard, c), case_list)))
