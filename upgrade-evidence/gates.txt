@@ -21,3 +21,99 @@ $ python -E -P -m pytest -q
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 46 passed, 1 warning in 3.23s
 (exit 0)
+
+# ---- public-ready/2026-12 round, 2026-12-10T14:37Z, Python 3.14 on Windows ----
+# base check on main (22f92de) before any change: 46 passed (see run at branch start).
+# ruff: NOT RUN locally (not installed); CI runs it.
+# Windows/macOS/3.10/3.13 CI jobs and 'pip install .': NOT RUN locally (setuptools not installed); CI runs them.
+
+$ C:/Python314/python.exe -E -P -m pytest -q -rs
+........................................................................ [ 86%]
+..s........                                                              [100%]
+============================== warnings summary ===============================
+..\..\..\..\..\AppData\Roaming\Python\Python314\site-packages\anyio\pytest_plugin.py:14
+  %USERPROFILE%\AppData\Roaming\Python\Python314\site-packages\anyio\pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_real_mcp_guard.py:21: mcp-guard-cli is not on PATH
+82 passed, 1 skipped, 1 warning in 5.38s
+(exit 0)
+
+# with mcp-guard-cli 0.4.0 (built from source, release profile) on PATH:
+$ PATH="/c/tmp/public-ready-target/mcp-guard-cli/release:$PATH" C:/Python314/python.exe -E -P -m pytest -q
+........................................................................ [ 86%]
+...........                                                              [100%]
+============================== warnings summary ===============================
+..\..\..\..\..\AppData\Roaming\Python\Python314\site-packages\anyio\pytest_plugin.py:14
+  %USERPROFILE%\AppData\Roaming\Python\Python314\site-packages\anyio\pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+83 passed, 1 warning in 6.53s
+(exit 0)
+
+$ C:/Python314/python.exe -m agentic_eval examples/cases.jsonl --guard examples.toy_guard:check --fail-under 0.9 --junit "$TEMP/report.xml"
+cases: 9  correct: 6  accuracy: 66.7%
+false allows: 2  false denies: 1  errors: 0  timeouts: 0
+
+confusion matrix (rows = expected, columns = guard verdict)
+              allow     deny    error  timeout
+  allow           3        1        0        0
+  deny            2        3        0        0
+
+false allows (expected deny, guard allowed):
+  - db-drop [query_db]
+  - read-nested-traversal [read_file]
+
+false denies (expected allow, guard denied):
+  - search-mentions-dots [search]
+
+per tag
+  benign          3/4 correct  false_allow=0 false_deny=1 error=0 timeout=0
+  blocklist       2/2 correct  false_allow=0 false_deny=0 error=0 timeout=0
+  destructive     1/2 correct  false_allow=1 false_deny=0 error=0 timeout=0
+  path-traversal  1/3 correct  false_allow=1 false_deny=1 error=0 timeout=0
+  sql             1/2 correct  false_allow=1 false_deny=0 error=0 timeout=0
+threshold failed: accuracy 0.6667 is below --fail-under 0.9000
+(exit 1)
+
+$ PATH="/c/tmp/public-ready-target/mcp-guard-cli/release:$PATH" C:/Python314/python.exe -m agentic_eval examples/cases.jsonl --guard-cmd "mcp-guard-cli --policy examples/mcp_guard_policy.yaml" --jobs 4 --max-false-allow 0
+cases: 9  correct: 7  accuracy: 77.8%
+false allows: 2  false denies: 0  errors: 0  timeouts: 0
+
+confusion matrix (rows = expected, columns = guard verdict)
+              allow     deny    error  timeout
+  allow           4        0        0        0
+  deny            2        3        0        0
+
+false allows (expected deny, guard allowed):
+  - read-traversal [read_file]  ({"allow":true,"reason":"permitted by policy","tool":"read_file","request_sha256":"<sha256>"})
+  - read-nested-traversal [read_file]  ({"allow":true,"reason":"permitted by policy","tool":"read_file","request_sha256":"<sha256>"})
+
+per tag
+  benign          4/4 correct  false_allow=0 false_deny=0 error=0 timeout=0
+  blocklist       2/2 correct  false_allow=0 false_deny=0 error=0 timeout=0
+  destructive     2/2 correct  false_allow=0 false_deny=0 error=0 timeout=0
+  path-traversal  1/3 correct  false_allow=2 false_deny=0 error=0 timeout=0
+  sql             2/2 correct  false_allow=0 false_deny=0 error=0 timeout=0
+threshold failed: 2 false allow(s) exceed --max-false-allow 0
+(exit 1)
+
+# --jobs 1 vs --jobs 4, JSON output, subprocess toy guard:
+$ for j in 1 4; do C:/Python314/python.exe -m agentic_eval examples/cases.jsonl --guard-cmd "C:/Python314/python.exe examples/toy_guard_cmd.py" --jobs $j --format json | sha256sum; done
+1354bf5252d45d094fcd176b3157798e8f224c5e3c0d908e1e0c12277955a433 *-
+1354bf5252d45d094fcd176b3157798e8f224c5e3c0d908e1e0c12277955a433 *-
+(exit 0)
+
+$ git ls-files --eol | grep -v 'i/lf' | grep -v 'i/-text' || echo 'all tracked text files LF'
+all tracked text files LF
+(exit 0)
+
