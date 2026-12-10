@@ -19,6 +19,9 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Subprocess requests now use unique increasing JSON-RPC ids per guard instance,
+  including parallel runs; report detail identifies the request id.
+
 - A case file with an escaped unpaired surrogate (`"\ud800"`) was accepted and then crashed
   the subprocess guard; it is now rejected with a `file:line:` message.
 - Printing a report with characters the console encoding cannot represent (for example a
