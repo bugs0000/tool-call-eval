@@ -147,7 +147,7 @@ def test_cli_retries_option_and_validation(tmp_path, capsys):
     assert main([str(cases), "--guard-cmd", cmd, "--retries", "2",
                  "--format", "json"]) == 1
     report = json.loads(capsys.readouterr().out)
-    assert report["errors"][0]["detail"].startswith("retries 2: exit code 1")
+    assert report["errors"][0]["detail"].startswith("retries 2: request id 3: exit code 1")
     for options in [["--guard-cmd", cmd, "--retries", "-1"],
                     ["--guard", "json:dumps", "--retries", "1"]]:
         with pytest.raises(SystemExit) as exc:

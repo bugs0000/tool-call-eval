@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib
 import json
 import subprocess
+import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -107,12 +108,18 @@ class SubprocessGuard:
         self.retries = retries
         self.argv = list(argv)
         self.timeout = timeout
+        self._request_id = 0
+        self._request_id_lock = threading.Lock()
 
     def __call__(self, tool: str, arguments: dict[str, Any]) -> GuardResult:
-        """Retry only start failures and exits without an allow/deny verdict."""
+        """Run the command, retrying start failures and error exits up to ``retries`` times.
+
+        Each attempt is a new JSON-RPC request with its own id. Allow, deny and
+        timeout are final.
+        """
         try:
             tool_call_request(tool, arguments)
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError) as exc:  # not JSON-serialisable, lone surrogate
             return GuardResult(ERROR, _clip(f"cannot encode request: {exc}"))
         for attempt in range(self.retries + 1):
             result = self._run_once(tool, arguments)
@@ -124,10 +131,17 @@ class SubprocessGuard:
 
     def _run_once(self, tool: str, arguments: dict[str, Any]) -> GuardResult:
         """Run one subprocess attempt and map its exit code."""
+        with self._request_id_lock:
+            self._request_id += 1
+            request_id = self._request_id
+
+        def result(verdict: str, detail: str) -> GuardResult:
+            return GuardResult(verdict, _clip(f"request id {request_id}: {detail}"))
+
         try:
-            request = tool_call_request(tool, arguments)
+            request = tool_call_request(tool, arguments, request_id=request_id)
         except (TypeError, ValueError) as exc:  # not JSON-serialisable, lone surrogate
-            return GuardResult(ERROR, _clip(f"cannot encode request: {exc}"))
+            return result(ERROR, f"cannot encode request: {exc}")
         try:
             proc = subprocess.run(
                 self.argv,
@@ -137,14 +151,14 @@ class SubprocessGuard:
                 check=False,
             )
         except subprocess.TimeoutExpired:
-            return GuardResult(TIMEOUT, f"no exit within {self.timeout:g}s")
+            return result(TIMEOUT, f"no exit within {self.timeout:g}s")
         except OSError as exc:
-            return GuardResult(ERROR, _clip(f"could not start guard: {exc}"))
+            return result(ERROR, f"could not start guard: {exc}")
 
         stdout = proc.stdout.decode("utf-8", errors="replace")
         stderr = proc.stderr.decode("utf-8", errors="replace")
         if proc.returncode == 0:
-            return GuardResult(ALLOW, _clip(stdout))
+            return result(ALLOW, stdout.strip())
         if proc.returncode == 2:
-            return GuardResult(DENY, _clip(stdout))
-        return GuardResult(ERROR, _clip(f"exit code {proc.returncode}: {stderr or stdout}"))
+            return result(DENY, stdout.strip())
+        return result(ERROR, f"exit code {proc.returncode}: {stderr or stdout}")

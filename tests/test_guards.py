@@ -78,7 +78,7 @@ def test_subprocess_exit_codes_map_to_verdicts(fake_cmd):
 def test_subprocess_receives_mcp_tools_call_request(fake_cmd):
     args = {"path": "../x", "unicode": "café", "nested": {"n": [1, 2]}}
     result = SubprocessGuard(fake_cmd, timeout=20)("good_tool", args)
-    seen = json.loads(result.detail)["seen"]
+    seen = json.loads(result.detail.split(": ", 1)[1])["seen"]
     assert seen == {
         "jsonrpc": "2.0",
         "id": 1,
@@ -160,10 +160,27 @@ def test_subprocess_retry_budget_exhausted_on_start_failure(tmp_path, monkeypatc
     result = SubprocessGuard(["missing"], retries=2)("t", {})
     assert len(calls) == 3
     assert result.verdict == "error"
-    assert result.detail.startswith("retries 2: could not start guard")
+    assert result.detail.startswith("retries 2: request id 3: could not start guard")
 
 
 @pytest.mark.parametrize("bad", [-1, 0.5, True])
 def test_subprocess_guard_rejects_invalid_retries(bad):
     with pytest.raises(ValueError, match="retries"):
         SubprocessGuard(["unused"], retries=bad)
+
+
+@pytest.mark.parametrize("jobs", [1, 4])
+def test_subprocess_request_ids_are_unique_and_reported(fake_cmd, jobs):
+    from concurrent.futures import ThreadPoolExecutor
+
+    guard = SubprocessGuard(fake_cmd, timeout=20)
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        results = list(pool.map(lambda _: guard("good_tool", {}), range(8)))
+    ids = []
+    for result in results:
+        prefix, stdout = result.detail.split(": ", 1)
+        request_id = json.loads(stdout)["seen"]["id"]
+        assert prefix == f"request id {request_id}"
+        assert result.verdict == "allow"
+        ids.append(request_id)
+    assert sorted(ids) == list(range(1, 9))
