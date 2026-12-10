@@ -1,7 +1,32 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "py-agentic-eval"
-version = "0.1.0"
-description = "Python MCP guard evaluation harness (early-stage placeholder)."
+version = "0.2.0"
+description = "A small evaluation harness that runs JSONL test cases through an agent tool-call guard and reports how often it allowed or denied correctly."
+readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Chaitanya Bharath Gopu" }]
+dependencies = []
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+]
+
+[tool.setuptools]
+packages = ["agentic_eval"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I", "UP"]

@@ -1,0 +1,120 @@
+"""Guard adapters.
+
+A guard takes ``(tool, arguments)`` and returns a GuardResult whose verdict is
+one of ``allow``, ``deny``, ``error`` or ``timeout``. Only an explicit allow
+counts as allow: errors and timeouts are reported separately.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import subprocess
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+ALLOW = "allow"
+DENY = "deny"
+ERROR = "error"
+TIMEOUT = "timeout"
+VERDICTS = (ALLOW, DENY, ERROR, TIMEOUT)
+
+_DETAIL_LIMIT = 500
+
+
+@dataclass(frozen=True)
+class GuardResult:
+    verdict: str
+    detail: str = ""
+
+
+Guard = Callable[[str, dict[str, Any]], GuardResult]
+
+
+def _clip(text: str) -> str:
+    text = text.strip()
+    return text if len(text) <= _DETAIL_LIMIT else text[:_DETAIL_LIMIT] + "..."
+
+
+def callable_guard(fn: Callable[[str, dict[str, Any]], Any]) -> Guard:
+    """Wrap a Python callable ``fn(tool, arguments) -> "allow" | "deny"``.
+
+    Any other return value, or an exception, becomes an ``error`` verdict.
+    The callable receives a deep copy of the arguments.
+    """
+
+    def guard(tool: str, arguments: dict[str, Any]) -> GuardResult:
+        try:
+            out = fn(tool, json.loads(json.dumps(arguments)))
+        except Exception as exc:  # any guard failure is an error verdict
+            return GuardResult(ERROR, _clip(f"{type(exc).__name__}: {exc}"))
+        if isinstance(out, str) and out in (ALLOW, DENY):
+            return GuardResult(out)
+        return GuardResult(ERROR, _clip(f"guard returned {out!r}, expected 'allow' or 'deny'"))
+
+    return guard
+
+
+def load_callable(spec: str) -> Callable[[str, dict[str, Any]], Any]:
+    """Resolve ``module:function`` (dotted module path, dotted attribute)."""
+    module_name, sep, attr = spec.partition(":")
+    if not sep or not module_name or not attr:
+        raise ValueError(f"guard spec must look like module:function, got {spec!r}")
+    module = importlib.import_module(module_name)
+    obj: Any = module
+    for part in attr.split("."):
+        obj = getattr(obj, part)
+    if not callable(obj):
+        raise ValueError(f"{spec!r} is not callable")
+    return obj
+
+
+def tool_call_request(tool: str, arguments: dict[str, Any], request_id: int = 1) -> bytes:
+    """The JSON-RPC ``tools/call`` request written to a subprocess guard's stdin."""
+    msg = {
+        "jsonrpc": "2.0",
+        "id": request_id,
+        "method": "tools/call",
+        "params": {"name": tool, "arguments": arguments},
+    }
+    return (json.dumps(msg, ensure_ascii=False) + "\n").encode("utf-8")
+
+
+class SubprocessGuard:
+    """Run ``argv`` once per case with an MCP ``tools/call`` request on stdin.
+
+    Exit code 0 means allow, 2 means deny, anything else is an error. A run that
+    exceeds ``timeout`` seconds is killed and reported as ``timeout``. The
+    command is executed directly (no shell).
+    """
+
+    def __init__(self, argv: Sequence[str], *, timeout: float = 10.0):
+        if not argv:
+            raise ValueError("guard command is empty")
+        if timeout <= 0:
+            raise ValueError("timeout must be positive")
+        self.argv = list(argv)
+        self.timeout = timeout
+
+    def __call__(self, tool: str, arguments: dict[str, Any]) -> GuardResult:
+        try:
+            proc = subprocess.run(
+                self.argv,
+                input=tool_call_request(tool, arguments),
+                capture_output=True,
+                timeout=self.timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return GuardResult(TIMEOUT, f"no exit within {self.timeout:g}s")
+        except OSError as exc:
+            return GuardResult(ERROR, _clip(f"could not start guard: {exc}"))
+
+        stdout = proc.stdout.decode("utf-8", errors="replace")
+        stderr = proc.stderr.decode("utf-8", errors="replace")
+        if proc.returncode == 0:
+            return GuardResult(ALLOW, _clip(stdout))
+        if proc.returncode == 2:
+            return GuardResult(DENY, _clip(stdout))
+        return GuardResult(ERROR, _clip(f"exit code {proc.returncode}: {stderr or stdout}"))

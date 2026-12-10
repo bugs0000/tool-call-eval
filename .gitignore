@@ -30,3 +30,6 @@ Desktop.ini
 *.log
 *.bak
 *.tmp
+
+# Build output
+target/
