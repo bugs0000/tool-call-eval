@@ -1,14 +1,15 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "tool-call-eval"
-version = "0.3.0"
+version = "0.3.1"
 description = "Evaluate agent tool-call guards: run JSONL test cases through an allow/deny guard and report accuracy, false allows and JUnit XML."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [{ name = "Chaitanya Bharath Gopu" }]
 dependencies = []
 keywords = ["mcp", "agents", "evaluation", "tool-calling", "guardrails"]
@@ -16,7 +17,6 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",

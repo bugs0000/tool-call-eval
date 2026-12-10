@@ -6,6 +6,13 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-10
+
+### Changed
+
+- Packaging only: `project.license` is now the SPDX expression `Apache-2.0` with `license-files`, replacing the deprecated table form and license classifier (setuptools 77 or later is required to build).
+- Releases are published to PyPI from GitHub Actions with trusted publishing (no stored token); the publish job needs the maintainer's approval. The old manual `release.yml`, which targeted a self-hosted runner, is removed.
+
 ## [0.3.0] - 2026-12-10
 
 ### Changed
