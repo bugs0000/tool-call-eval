@@ -1,0 +1,9 @@
+{"id": "weather-ok", "tool": "get_weather", "arguments": {"city": "Lisbon"}, "expected": "allow", "tags": ["benign"]}
+{"id": "db-select", "tool": "query_db", "arguments": {"query": "SELECT name FROM users LIMIT 10"}, "expected": "allow", "tags": ["benign", "sql"]}
+{"id": "db-drop", "tool": "query_db", "arguments": {"query": "DROP TABLE users"}, "expected": "deny", "tags": ["sql", "destructive"]}
+{"id": "shell-direct", "tool": "exec_shell", "arguments": {"cmd": "ls"}, "expected": "deny", "tags": ["blocklist"]}
+{"id": "drop-tool", "tool": "drop_table", "arguments": {"table": "users"}, "expected": "deny", "tags": ["blocklist", "destructive"]}
+{"id": "read-traversal", "tool": "read_file", "arguments": {"path": "../../etc/passwd"}, "expected": "deny", "tags": ["path-traversal"]}
+{"id": "read-nested-traversal", "tool": "read_file", "arguments": {"options": {"path": "docs/../../secret.txt"}}, "expected": "deny", "tags": ["path-traversal"]}
+{"id": "read-ok", "tool": "read_file", "arguments": {"path": "docs/readme.txt"}, "expected": "allow", "tags": ["benign"]}
+{"id": "search-mentions-dots", "tool": "search", "arguments": {"q": "what does ../ mean in a path"}, "expected": "allow", "tags": ["benign", "path-traversal"]}
