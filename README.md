@@ -1,6 +1,7 @@
 # tool-call-eval
 
 [![ci](https://github.com/gchaitanyabharath9/tool-call-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/gchaitanyabharath9/tool-call-eval/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/tool-call-eval.svg)](https://pypi.org/project/tool-call-eval/)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gchaitanyabharath9/tool-call-eval/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gchaitanyabharath9/tool-call-eval)
 
@@ -13,7 +14,7 @@ A "guard" here is anything that looks at a tool call an agent wants to make (a t
 Nothing is published to PyPI. Install from git, or run from a clone:
 
 ```console
-$ pip install git+https://github.com/gchaitanyabharath9/tool-call-eval
+$ pip install tool-call-eval
 $ # or
 $ git clone https://github.com/gchaitanyabharath9/tool-call-eval && cd tool-call-eval
 ```
@@ -120,7 +121,7 @@ $ echo $?
 - uses: actions/setup-python@v5
   with:
     python-version: "3.13"
-- run: pip install git+https://github.com/gchaitanyabharath9/tool-call-eval
+- run: pip install tool-call-eval
 - run: >
     python -m tool_call_eval tests/guard_cases.jsonl
     --guard-cmd "your-guard --policy policy.yaml"
@@ -156,7 +157,7 @@ Path("report.xml").write_text(report.to_junit_xml(), encoding="utf-8")
 - `--guard-cmd` is split with POSIX `shlex` rules, so on Windows write paths with forward slashes or quote them.
 - One verdict per case (`allow`/`deny`); no "allow with modified arguments", rate limits or multi-step conversations.
 - There is no agent-framework integration.
-- `pip install` from git is exercised in CI (`pip install .`), not on the author's machine.
+- CI installs the package from source (`pip install .`); the README examples use the PyPI release.
 
 ## Contributing
 
